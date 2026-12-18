@@ -1,138 +1,108 @@
-# 📝 Task Management App
+# Task Manager
 
-![CI/CD](https://github.com/Ancaz20/task-manager/actions/workflows/ci-cd.yml/badge.svg)
-![Java](https://img.shields.io/badge/Java-21-blue)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3-green)
-![React](https://img.shields.io/badge/React-18-61dafb)
+Aplicación full stack para gestionar tareas. Incluye una interfaz React, una API REST con Spring Boot, autenticación JWT y persistencia en PostgreSQL.
 
-> Full stack task management app with JWT authentication, built as a portfolio project
-> to demonstrate end-to-end development skills.
+**Demo:** [Frontend](https://taskmanager-frontend.vercel.app) · [Documentación de la API](https://taskmanager-api.onrender.com/swagger-ui.html)
 
-![Dashboard Screenshot](docs/screenshot-dashboard.png)
+## Funcionalidades
 
-## 🎯 Why I Built This
+- Registro e inicio de sesión.
+- Operaciones CRUD de tareas, aisladas por usuario.
+- Filtros por estado y prioridad.
+- Validación de datos y respuestas de error coherentes.
+- Diseño adaptable a móvil y escritorio.
 
-Transitioning from hospitality to software engineering, I wanted to build something
-that solves a real problem I understand: **managing daily tasks in a demanding environment**.
-This app applies the same organizational principles I used as Sous Chef — prioritization,
-status tracking, deadlines — translated into software.
+## Tecnologías
 
-## 🚀 Live Demo
-- 🌐 Frontend: https://taskmanager-frontend.vercel.app
-- 📚 API Docs: https://taskmanager-api.onrender.com/swagger-ui.html
+- **Backend:** Java 21, Spring Boot 3.3, Spring Security, Spring Data JPA, JWT.
+- **Frontend:** React 18, Vite, Tailwind CSS, Axios.
+- **Datos:** PostgreSQL y Flyway para migraciones.
+- **Calidad y entrega:** JUnit 5, Mockito, Vitest, GitHub Actions y Docker.
+- **Despliegue:** API en Render y frontend en Vercel.
 
-## 🏗️ Architecture
+## Arquitectura
+
+El backend sigue una separación por responsabilidades:
 
 ```
-┌─────────────┐     ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│   React 18  │────▶│  Axios +    │────▶│Spring Boot  │────▶│ PostgreSQL  │
-│  (Vercel)   │◀────│   JWT       │◀────│  (Render)   │◀────│  (Render)   │
-└─────────────┘     └─────────────┘     └─────────────┘     └─────────────┘
-                                                │
-                                         ┌──────┴──────┐
-                                         │   JUnit 5   │
-                                         │   Mockito   │
-                                         └─────────────┘
+React → Axios + JWT → Controller → Service → Repository → PostgreSQL
 ```
 
-**Layers:** Controller (HTTP) → Service (business logic) → Repository (data access)
+Los endpoints de tareas usan la identidad validada por Spring Security y cada consulta/actualización se limita al usuario autenticado. Las contraseñas se guardan con BCrypt. La API publica documentación OpenAPI en Swagger UI.
 
-## 🛠️ Tech Stack
-- **Backend:** Java 21, Spring Boot 3.3, Spring Security, JWT (JJWT 0.12), PostgreSQL
-- **Frontend:** React 18, Vite, Tailwind CSS, Axios
-- **DevOps:** Docker, GitHub Actions, Render, Vercel
-- **Testing:** JUnit 5, Mockito, H2 (integration)
+## Decisiones y límites conocidos
 
-## 📸 Features
-- User registration and login with JWT
-- Create, read, update, delete tasks
-- Filter tasks by status and priority
-- Responsive design
-- Full API documentation with Swagger
+- El JWT se mantiene en memoria en el navegador para evitar dejarlo persistido en `localStorage`. Por ello, recargar la página cierra la sesión y hay que iniciar sesión de nuevo. Esta opción reduce la exposición persistente del token, aunque el código activo de la página todavía podría acceder a él.
+- CORS se limita al origen configurado en `APP_CORS_ALLOWED_ORIGINS`; no se permiten credenciales porque la API autentica con el encabezado Bearer.
+- Flyway crea el esquema nuevo. En bases de datos existentes, `baseline-on-migrate` registra el esquema actual y Hibernate lo valida; no actualiza tablas automáticamente.
+- Las credenciales de desarrollo del archivo Compose son solo para ejecución local. En producción, configura secretos propios.
 
-## 💡 Key Technical Decisions
+## Ejecutar localmente
 
-| Decision | Rationale |
-|----------|-----------|
-| **Spring Boot over Flask** | Stronger typing and enterprise patterns for a portfolio piece |
-| **JWT over Session Cookies** | Stateless auth fits SPA architecture and horizontal scaling |
-| **Layered Architecture** | Clear separation: Controller handles HTTP, Service owns business logic, Repository accesses data |
-| **Records for DTOs** | Java 21 records eliminate boilerplate while keeping immutability |
+Requisitos: Java 21, Maven, Node.js 20+, npm y Docker.
 
-## 🧪 Testing Strategy
+1. Inicia PostgreSQL:
 
-- **Unit Tests:** Mockito for service layer — mocked dependencies, fast feedback
-- **Controller Tests:** `@WebMvcTest` + MockMvc to validate HTTP layer in isolation
-- **Integration Tests:** H2 in-memory DB for full Spring context load
-- **CI/CD:** GitHub Actions runs tests on every push to `main` and `develop`
+   ```bash
+   cd backend
+   docker compose up -d postgres
+   ```
 
-## 🛣️ Roadmap
+2. Arranca la API con el perfil local de desarrollo:
 
-- [ ] Task categories and tags
-- [ ] Email notifications for due dates
-- [ ] Team collaboration (shared workspaces)
-- [ ] Mobile app with React Native
+   ```bash
+   cd backend
+   SPRING_PROFILES_ACTIVE=dev mvn spring-boot:run
+   ```
 
-## Run Locally
+   En PowerShell:
 
-### Prerequisites
-- Java 21
-- Node.js 20+
-- Docker (optional)
+   ```powershell
+   $env:SPRING_PROFILES_ACTIVE = "dev"
+   mvn spring-boot:run
+   ```
 
-### Backend
-```bash
-cd backend
-docker-compose up -d   # Starts PostgreSQL
-./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
-```
-API will be available at http://localhost:8080  
-Swagger UI at http://localhost:8080/swagger-ui.html
+3. Arranca la interfaz en otra terminal:
 
-### Frontend
-```bash
-cd frontend
-npm install
-npm run dev
-```
-App will be available at http://localhost:5173
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
 
-## Run Tests
-```bash
-cd backend
-./mvnw clean test
-```
+La interfaz estará en `http://localhost:5173` y la API en `http://localhost:8080`.
 
-## Docker
-```bash
-cd backend
-docker-compose up --build
-```
+## Configuración de producción
 
-## Deployment
-- **Backend:** Connect GitHub repo to Render (Docker deployment)
-- **Frontend:** Connect to Vercel (set `VITE_API_URL` environment variable)
+Configura estas variables en el servicio de backend:
 
-## API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | /api/auth/register | Register new user |
-| POST | /api/auth/login | Login and get JWT |
-| GET | /api/tasks | List tasks (with filters) |
-| POST | /api/tasks | Create task |
-| PUT | /api/tasks/{id} | Update task |
-| DELETE | /api/tasks/{id} | Delete task |
-
-## Environment Variables
-
-### Backend
+- `SPRING_PROFILES_ACTIVE=prod`
 - `SPRING_DATASOURCE_URL`
 - `SPRING_DATASOURCE_USERNAME`
 - `SPRING_DATASOURCE_PASSWORD`
-- `JWT_SECRET`
+- `JWT_SECRET`: clave aleatoria de al menos 32 bytes.
+- `APP_CORS_ALLOWED_ORIGINS`: origen exacto del frontend. Admite varios orígenes separados por comas.
 
-### Frontend
-- `VITE_API_URL`
+En Vercel configura `VITE_API_URL` con la URL base de la API, por ejemplo `https://tu-api.onrender.com/api`.
 
-Built by Antonio Cazorla
+No publiques secretos en el repositorio ni uses la clave local de desarrollo en producción.
+
+## Pruebas y compilación
+
+Backend:
+
+```bash
+cd backend
+mvn clean verify
+```
+
+Frontend:
+
+```bash
+cd frontend
+npm install
+npm run test -- --run
+npm run build
+```
+
+GitHub Actions ejecuta ambas suites y compila ambos componentes en cada pull request a `main`.

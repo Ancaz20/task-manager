@@ -2,13 +2,13 @@ name: CI/CD Pipeline
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, 'codex/**']
   pull_request:
     branches: [main]
 
 jobs:
-  test:
-    name: Run Tests
+  test-backend:
+    name: Test backend
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -24,74 +24,49 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
-
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           java-version: '21'
-          distribution: 'temurin'
+          distribution: temurin
           cache: maven
-
-      - name: Run Tests
+      - name: Run backend tests
         working-directory: backend
-        run: mvn clean test
+        run: mvn --batch-mode clean verify
         env:
           SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/testdb
           SPRING_DATASOURCE_USERNAME: test
           SPRING_DATASOURCE_PASSWORD: test
           JWT_SECRET: testSecretKeyForGitHubActionsTesting12345678901234567890
+          APP_CORS_ALLOWED_ORIGINS: http://localhost:5173
 
-      - name: Generate Test Report
-        uses: dorny/test-reporter@v1
-        if: success() || failure()
-        with:
-          name: Maven Tests
-          path: backend/target/surefire-reports/*.xml
-          reporter: java-junit
-          fail-on-error: true
-
-  build:
-    name: Build JAR
-    needs: test
+  verify-frontend:
+    name: Test and build frontend
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          java-version: '21'
-          distribution: 'temurin'
-          cache: maven
+          node-version: '20'
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm install --no-audit --no-fund
+      - name: Run frontend tests
+        working-directory: frontend
+        run: npm run test -- --run
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
 
-      - name: Build with Maven
-        working-directory: backend
-        run: mvn clean package -DskipTests
-
-      - name: Upload Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-jar
-          path: backend/target/*.jar
-
-  docker:
-    name: Build Docker Image
-    needs: build
+  build-docker:
+    name: Build backend Docker image
+    needs: test-backend
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build Docker Image
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
         uses: docker/build-push-action@v5
         with:
           context: ./backend
